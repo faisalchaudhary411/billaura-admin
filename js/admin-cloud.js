@@ -1,3 +1,15 @@
+/* Flaky networks (QUIC/ISP resets) drop some requests: retry network failures up to 6 times with short backoff. */
+function retryFetch(input, init) {
+  var tries = 0;
+  function go() {
+    return fetch(input, init).catch(function (err) {
+      if (init && init.signal && init.signal.aborted) throw err;
+      if (++tries >= 6) throw err;
+      return new Promise(function (r) { setTimeout(r, 300 * tries); }).then(go);
+    });
+  }
+  return go();
+}
 /* Billaura Admin ↔ Supabase */
 (function () {
   'use strict';
@@ -11,7 +23,7 @@
 
   function sb() {
     if (!ready()) return null;
-    if (!client) client = window.supabase.createClient(cfg.url, cfg.anonKey);
+    if (!client) client = window.supabase.createClient(cfg.url, cfg.anonKey, { global: { fetch: retryFetch } });
     return client;
   }
   function need() {
